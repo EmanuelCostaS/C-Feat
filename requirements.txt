@@ -1,0 +1,39 @@
+# C-Feat — Dependency Requirements
+# Install with: pip install -r requirements.txt
+
+# Core deep learning
+torch>=2.0.0
+torchvision>=0.15.0
+
+# Lightning training framework
+lightning>=2.0.0
+
+# Perceptual loss
+lpips>=0.1.4
+
+# Colour-space utilities (L*a*b* loss)
+kornia>=0.7.0
+
+# Image quality metrics
+torchmetrics[image]>=1.0.0
+
+# Underwater / no-reference metrics
+scikit-image>=0.21.0
+
+# CLIP-IQA (optional, can be removed if not needed)
+# torchmetrics[multimodal]>=1.0.0
+# transformers>=4.30.0
+
+# Experiment tracking
+wandb>=0.15.0
+
+# FLOPs counter (optional)
+thop>=0.1.0
+
+# Image I/O and processing
+Pillow>=10.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# Progress bars
+tqdm>=4.65.0
