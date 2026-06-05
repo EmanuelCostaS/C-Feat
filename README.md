@@ -508,7 +508,7 @@ https://github.com/IAPR-TC22-RRL/ICPR-2026-Reproducible-Research-Label-submissio
 | Field | Value to enter |
 |---|---|
 | Title | `C-Feat: A Compact Feature-Centric Network Shattering Training and Inference Latency in Underwater Vision` |
-| Paper ID | *(your CMT paper ID number)* |
+| Paper ID | 1515 |
 | Reproducible elements | `Table 1 (quantitative comparison on UIEB test set)`<br>`Table 2 (ablation study)`<br>`Figure 3 (visual comparisons)`<br>`Training pipeline and checkpoint selection`<br>`Evaluation metrics: PSNR, SSIM, UIQM, UICM, UISM, UIConM, NIQE, UCIQE, CLIP-IQA` |
 
 **2 — Source code**
