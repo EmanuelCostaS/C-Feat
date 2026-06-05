@@ -12,7 +12,7 @@ Autonomous underwater robots rely on high-quality visual perception for navigati
 **C-Feat** is an unsupervised, physically-aware framework for underwater image enhancement designed for extreme efficiency. It achieves approximately **280 FPS** on a modern GPU and trains on the UIEB dataset in **under 30 minutes**, while outperforming state-of-the-art methods on key no-reference quality metrics (UICM, BRISQUE, CLIP-IQA).
 
 <p align="center">
-  <img src="assets/architecture.png" alt="C-Feat Architecture" width="800"/>
+  <img src="images\C-Feat.png" alt="C-Feat Architecture" width="800"/>
 </p>
 
 ---
@@ -31,12 +31,12 @@ Autonomous underwater robots rely on high-quality visual perception for navigati
 
 ### Quantitative (UIEB Test Set)
 
-| Method | UIQM ↑ | UICM ↑ | UICONM ↑ | NIQE ↓ | CLIP-IQA ↑ | PSNR ↑ | SSIM ↑ |
-|---|---|---|---|---|---|---|---|
-| Original Input | 2.97 | 7.28 | 0.185 | — | — | — | — |
-| **C-Feat (Ours)** | **3.28** | 7.04 | 0.311 | — | **0.562** | 17.16 | 0.706 |
-| No GRH (ablation) | 2.72 | 6.65 | 0.177 | — | 0.532 | 15.47 | 0.698 |
-| No CLAHE (ablation) | 2.88 | 5.32 | 0.340 | — | 0.572 | 16.31 | 0.585 |
+| Method | UIQM ↑ | UICM ↑ | UICONM ↑ | CLIP-IQA ↑ | PSNR ↑ | SSIM ↑ |
+|---|---|---|---|---|---|---|
+| Original Input | 2.97 | 7.28 | 0.185 | — | — | — | 
+| **C-Feat (Ours)** | **3.28** | 7.04 | 0.311 |**0.562** | 17.16 | 0.706 |
+| No GRH (ablation) | 2.72 | 6.65 | 0.177 | 0.532 | 15.47 | 0.698 |
+| No CLAHE (ablation) | 2.88 | 5.32 | 0.340 | 0.572 | 16.31 | 0.585 |
 
 ---
 
@@ -70,7 +70,7 @@ External files required in the project root (not included — see [Dependencies]
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/cfeat.git
+git clone https://github.com/EmanuelCostaS/C-Feat.git
 cd cfeat
 
 # 2. Create a virtual environment (recommended)
@@ -113,7 +113,7 @@ data/
 Datasets:
 - **UIEB** — [Li et al., 2020](https://li-chongyi.github.io/proj_benchmark.html)
 - **SUIM** — [Islam et al., IROS 2020](https://irvlab.cs.umn.edu/resources/suim-dataset)
-- **NUID** — contact the authors
+- **NUID** — [Hou et al., 2023](https://ieeexplore.ieee.org/iel7/76/10422872/10167688.pdf?casa_token=j7dKbic0utwAAAAA:h3M8xWrWeiUofgf_OWTKUFqBid0U5caiCdKH_4vMAnuizdxYj99AWSXHnKU9iNOaIvuqhufF6p4N)
 
 ---
 
@@ -126,7 +126,7 @@ python train.py \
     --val_low    data/UIEB/VAL/low   \
     --val_gt     data/UIEB/VAL/gt    \
     --batch_size 16 \
-    --max_epochs 500 \
+    --max_epochs 100 \
     --run_dir    training_runs \
     --wandb_project cfeat-uie
 ```
@@ -140,7 +140,7 @@ Key options:
 | `--val_low` | `data/SUIM/VAL/low` | Validation degraded images directory |
 | `--val_gt` | `data/SUIM/VAL/gt` | Validation ground-truth images directory |
 | `--batch_size` | `16` | Samples per mini-batch |
-| `--max_epochs` | `500` | Maximum training epochs |
+| `--max_epochs` | `100` | Maximum training epochs |
 | `--lr` | `5e-5` | Peak learning rate |
 | `--run_dir` | `training_runs` | Root directory for checkpoints and logs |
 | `--wandb_project` | `cfeat-uie` | W&B project name (set `""` to disable) |
@@ -162,7 +162,7 @@ Set `--wandb_project ""` to train without W&B logging.
 
 ```bash
 python evaluate.py \
-    --checkpoints_dir training_runs/2026-01-01_00-00-00 \
+    --checkpoints_dir training_runs/train1 \
     --input_low       data/UIEB/TEST/low      \
     --input_original  data/UIEB/TEST/original \
     --input_gt        data/UIEB/TEST/gt       \
@@ -285,10 +285,10 @@ If you use C-Feat in your research, please cite:
 
 This work was supported by the Center for Computational Science (C3) at the Federal University of Rio Grande (FURG) and the Institute of Exact Sciences and Technology (ICET) at the Federal University of Amazonas (UFAM).
 
-C-Feat builds on prior work from [AquaFeat (SIBGRAPI 2025)](http://urlib.net/ibi/8JMKD2USNRW34M/4E8QRCB) and incorporates the GSAM module inspired by [FeatEnhancer (ICCV 2023)](https://openaccess.thecvf.com/content/ICCV2023/html/Hashmi_FeatEnhancer_Enhancing_Hierarchical_Features_for_Object_Detection_and_Beyond_Under_ICCV_2023_paper.html).
+C-Feat builds on prior work from [AquaFeat (SIBGRAPI 2025)](https://ieeexplore.ieee.org/iel8/11223285/11223275/11223382.pdf?casa_token=x8Flh5MdDqYAAAAA:udp0_XECumoIOSYJNBkHTnB8lLYTlD43pS5fV31FZdPuS3GHWIjV2rzYoJRi2mlyxuzawzKAr9Qf) and incorporates the GSAM module inspired by [AquaFeat+ (ICAR 2025)](https://ieeexplore.ieee.org/iel8/11223285/11223275/11223382.pdf?casa_token=x8Flh5MdDqYAAAAA:udp0_XECumoIOSYJNBkHTnB8lLYTlD43pS5fV31FZdPuS3GHWIjV2rzYoJRi2mlyxuzawzKAr9Qf).
 
 ---
 
 ## Contact
 
-Emanuel C. Silva — `emanuel_silva@furg.br` 
+Emanuel C. Silva — `emanuel_silva2004@hotmail.com` 

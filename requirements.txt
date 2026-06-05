@@ -21,8 +21,8 @@ torchmetrics[image]>=1.0.0
 scikit-image>=0.21.0
 
 # CLIP-IQA (optional, can be removed if not needed)
-# torchmetrics[multimodal]>=1.0.0
-# transformers>=4.30.0
+ torchmetrics[multimodal]>=1.0.0
+ transformers>=4.30.0
 
 # Experiment tracking
 wandb>=0.15.0
