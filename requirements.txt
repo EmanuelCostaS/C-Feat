@@ -1,39 +1,69 @@
 # C-Feat — Dependency Requirements
-# Install with: pip install -r requirements.txt
+# =================================
+# Install with one of:
+#   pip install -r requirements.txt
+#   conda install --file requirements.txt   (for conda-only packages)
+#
+# NOTE: PyTorch should be installed first via conda or pip following
+#       the official instructions at https://pytorch.org/get-started/locally/
 
-# Core deep learning
+# ---------------------------------------------------------------------------
+# Core Deep Learning (install PyTorch first — see README)
+# ---------------------------------------------------------------------------
 torch>=2.0.0
 torchvision>=0.15.0
 
-# Lightning training framework
+# ---------------------------------------------------------------------------
+# Training Framework
+# ---------------------------------------------------------------------------
 lightning>=2.0.0
 
-# Perceptual loss
+# ---------------------------------------------------------------------------
+# Perceptual Loss
+# ---------------------------------------------------------------------------
 lpips>=0.1.4
 
-# Colour-space utilities (L*a*b* loss)
+# ---------------------------------------------------------------------------
+# Colour-Space Utilities (L*a*b* loss)
+# ---------------------------------------------------------------------------
 kornia>=0.7.0
 
-# Image quality metrics
+# ---------------------------------------------------------------------------
+# Image Quality Metrics
+# ---------------------------------------------------------------------------
 torchmetrics[image]>=1.0.0
 
-# Underwater / no-reference metrics
+# ---------------------------------------------------------------------------
+# CLIP-IQA (optional — for evaluation)
+# ---------------------------------------------------------------------------
+torchmetrics[multimodal]>=1.0.0
+transformers>=4.30.0
+
+# ---------------------------------------------------------------------------
+# Image Processing & I/O
+# ---------------------------------------------------------------------------
 scikit-image>=0.21.0
-
-# CLIP-IQA (optional, can be removed if not needed)
- torchmetrics[multimodal]>=1.0.0
- transformers>=4.30.0
-
-# Experiment tracking
-wandb>=0.15.0
-
-# FLOPs counter (optional)
-thop>=0.1.0
-
-# Image I/O and processing
-Pillow>=10.0.0
 opencv-python>=4.8.0
+Pillow>=10.0.0
+albumentations>=1.3.0
 numpy>=1.24.0
 
-# Progress bars
+# ---------------------------------------------------------------------------
+# Experiment Tracking (optional — set --wandb_project "" to disable)
+# ---------------------------------------------------------------------------
+wandb>=0.15.0
+
+# ---------------------------------------------------------------------------
+# FLOPs Counter (optional — for GFLOPs report in evaluation)
+# ---------------------------------------------------------------------------
+thop>=0.1.0
+
+# ---------------------------------------------------------------------------
+# Progress Bars
+# ---------------------------------------------------------------------------
 tqdm>=4.65.0
+
+# ---------------------------------------------------------------------------
+# Scientific Computing (usually pre-installed with PyTorch)
+# ---------------------------------------------------------------------------
+scipy>=1.10.0
