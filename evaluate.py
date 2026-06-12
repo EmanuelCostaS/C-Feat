@@ -107,7 +107,7 @@ def apply_clahe(img_rgb_uint8: np.ndarray) -> np.ndarray:
 
 def blend_input(img_low: Image.Image, img_orig: Image.Image, alpha: float) -> torch.Tensor:
     """
-    Blend the low-quality and original images according to the mixing
+    Blend the low-luminosity and original images according to the mixing
     coefficient ``alpha`` used at inference time (Eq. 1 in the paper):
 
         x_in = α · l + (1 − α) · i
@@ -115,7 +115,7 @@ def blend_input(img_low: Image.Image, img_orig: Image.Image, alpha: float) -> to
     where ``l`` is the darkened/degraded image and ``i`` is the original.
 
     Args:
-        img_low  : Degraded / low-quality PIL Image.
+        img_low  : Degraded / low-luminosity PIL Image.
         img_orig : Original (unprocessed) PIL Image.
         alpha    : Mixing coefficient in ``[0, 1]``. α=1.0 uses only the
                    degraded image; α=0.8 is the value reported in the paper.

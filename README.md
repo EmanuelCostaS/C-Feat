@@ -132,26 +132,27 @@ CUDA available: True
 
 Download the **Underwater Image Enhancement Benchmark (UIEB)** dataset:
 
-> **Official source:** https://li-chongyi.github.io/proj_benchmark.html
+> **Source with dataset divided into train, test and eval (the one used in the paper):** https://huggingface.co/datasets/PDI-DL/UIEB-train-test-val/tree/main
 
 The dataset contains:
 - **890** training image pairs (raw underwater + reference)
-- **90** test image pairs (raw underwater + reference + challenge)
+- Our paper had it divided into 80% train, 10% validation and 10% testing
 
 Place the dataset in a directory of your choice (e.g., `data/UIEB/`):
 
 ```
 data/
 └── UIEB/
-    ├── Train/
-    │   ├── trainA/          # 890 raw underwater images (input)
-    │   └── trainB/          # 890 reference (enhanced) images
-    └── Test/
-        ├── testA/           # 90 raw underwater test images
-        └── testB/           # 90 reference test images
+    ├── TRAIN/
+    │   ├── trainA/          
+    │   └── trainB/          
+    └── TEST/
+    │   ├── testA/           
+    │   └── testB/          
+    └── VAL/
+        ├── valA/           
+        └── valB/           
 ```
-
-**Alternative datasets:** C-Feat also supports SUIM and NUID. Adjust paths accordingly.
 
 ### Step 2: Generate Training Data
 
@@ -179,8 +180,6 @@ python prepare_dataset.py \
     --output_dir   data/UIEB/processed_val \
     --size         256
 ```
-
-**Note:** The `prepare_dataset.py` script replaces the old `convert_to_low.py`. It now generates both the low-quality images (synthetic underwater degradation) and the guide images (deterministic colour correction from MSDC-Net Algorithm 1) in a single pass.
 
 ### Step 3: Prepare Test Data
 
@@ -219,26 +218,10 @@ python train.py \
     --train_gt    data/UIEB/processed_train/guide \
     --val_low     data/UIEB/processed_val/low \
     --val_gt      data/UIEB/processed_val/guide \
-    --batch_size  16 \
-    --max_epochs  500 \
-    --lr          5e-5 \
-    --run_dir     training_runs \
-    --seed        42
-```
-
-### Quick Test (5 epochs, for CI/smoke testing)
-
-```bash
-python train.py \
-    --train_low   data/UIEB/processed_train/low \
-    --train_gt    data/UIEB/processed_train/guide \
-    --val_low     data/UIEB/processed_val/low \
-    --val_gt      data/UIEB/processed_val/guide \
     --batch_size  8 \
-    --max_epochs  5 \
-    --lr          5e-5 \
-    --run_dir     training_runs_quick \
-    --wandb_project "" \
+    --max_epochs  50 \
+    --lr          e-4 \
+    --run_dir     training_runs \
     --seed        42
 ```
 
@@ -523,9 +506,9 @@ https://github.com/IAPR-TC22-RRL/ICPR-2026-Reproducible-Research-Label-submissio
 | Field | Value to enter |
 |---|---|
 | OS | `Linux` |
-| Processor(s) | `Intel Core i7-14700 with 20 cores` *(update with your actual CPU)* |
-| RAM | `32GB DDR5` *(update with your actual RAM)* |
-| GPU | `NVIDIA GeForce RTX 5080` *(update with your actual GPU)* |
+| Processor(s) | `AMD Ryzen 7 8700G CPU`  |
+| RAM | `32 GB of DDR5-4800 RAM`|
+| GPU | `NVIDIA GeForce RTX 4070 Ti GPU with 12 GB of GDDR6X VRAM` |
 | Estimated execution time | `~35 minutes` (dataset prep: 5 min, training: 25 min, evaluation: 2 min) |
 | Complementary informations | `Python 3.10, PyTorch 2.0.1, CUDA 11.8, Lightning 2.0+`<br>`Install dependencies: pip install -r requirements.txt`<br>`See README.md for step-by-step reproduction instructions` |
 
