@@ -1,0 +1,25 @@
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_setup.py:_flush():81] Current SDK version is 0.22.2
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_setup.py:_flush():81] Configure stats pid to 1838207
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_setup.py:_flush():81] Loading settings from /home/pdi-navms1/.config/wandb/settings
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_setup.py:_flush():81] Loading settings from /home/pdi-navms1/Documentos/Emanuel/CFeat/C-Feat/wandb/settings
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_setup.py:_flush():81] Loading settings from environment variables
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_init.py:setup_run_log_directory():705] Logging user logs to /home/pdi-navms1/Documentos/Emanuel/CFeat/C-Feat/wandb/offline-run-20260612_191253-b1nra95k/logs/debug.log
+2026-06-12 19:12:53,787 INFO    MainThread:1838207 [wandb_init.py:setup_run_log_directory():706] Logging internal logs to /home/pdi-navms1/Documentos/Emanuel/CFeat/C-Feat/wandb/offline-run-20260612_191253-b1nra95k/logs/debug-internal.log
+2026-06-12 19:12:53,788 INFO    MainThread:1838207 [wandb_init.py:init():832] calling init triggers
+2026-06-12 19:12:53,788 INFO    MainThread:1838207 [wandb_init.py:init():837] wandb.init called with sweep_config: {}
+config: {'_wandb': {}}
+2026-06-12 19:12:53,788 INFO    MainThread:1838207 [wandb_init.py:init():880] starting backend
+2026-06-12 19:12:54,013 INFO    MainThread:1838207 [wandb_init.py:init():883] sending inform_init request
+2026-06-12 19:12:54,037 INFO    MainThread:1838207 [wandb_init.py:init():891] backend started and connected
+2026-06-12 19:12:54,039 INFO    MainThread:1838207 [wandb_init.py:init():961] updated telemetry
+2026-06-12 19:12:54,060 INFO    MainThread:1838207 [wandb_init.py:init():985] communicating run to backend with 90.0 second timeout
+2026-06-12 19:12:54,146 INFO    MainThread:1838207 [wandb_init.py:init():1036] starting run threads in backend
+2026-06-12 19:12:54,194 INFO    MainThread:1838207 [wandb_run.py:_console_start():2509] atexit reg
+2026-06-12 19:12:54,194 INFO    MainThread:1838207 [wandb_run.py:_redirect():2357] redirect: wrap_raw
+2026-06-12 19:12:54,195 INFO    MainThread:1838207 [wandb_run.py:_redirect():2426] Wrapping output streams.
+2026-06-12 19:12:54,195 INFO    MainThread:1838207 [wandb_run.py:_redirect():2449] Redirects installed.
+2026-06-12 19:12:54,195 INFO    MainThread:1838207 [wandb_init.py:init():1076] run started, returning control to user process
+2026-06-12 19:18:24,708 INFO    MainThread:1838207 [wandb_run.py:_finish():2275] finishing run cfeat-uie/b1nra95k
+2026-06-12 19:18:24,708 INFO    MainThread:1838207 [wandb_run.py:_atexit_cleanup():2474] got exitcode: 0
+2026-06-12 19:18:24,708 INFO    MainThread:1838207 [wandb_run.py:_restore():2456] restore
+2026-06-12 19:18:24,708 INFO    MainThread:1838207 [wandb_run.py:_restore():2462] restore done

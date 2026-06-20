@@ -15,26 +15,6 @@ For every combination the script:
        - No-reference : UIQM, UICM, UISM, UIConM, NIQE, UCIQE, CLIP-IQA
        - Efficiency   : GFLOPs, FPS
   3. Appends results to a CSV file.
-
-Usage
------
-    # Minimal (point to a checkpoint directory and your test images)
-    python evaluate.py \\
-        --checkpoints_dir runs/2026-01-01_00-00-00 \\
-        --input_low      data/SUIM/TEST/low \\
-        --input_original data/SUIM/TEST/original \\
-        --input_gt       data/SUIM/TEST/gt \\
-        --output_dir     results/suim_test
-
-    # Evaluate a single checkpoint
-    python evaluate.py \\
-        --checkpoints_dir runs/2026-01-01_00-00-00/best-overall.ckpt \\
-        ...
-
-Dependencies
-------------
-    pip install -r requirements.txt
-    # Also requires metrics_v2.py in the project root.
 """
 
 import argparse
@@ -42,21 +22,28 @@ import csv
 import glob
 import math
 import os
+import sys
 import time
+import logging
+import warnings
 from typing import Dict, List, Optional
+
+logging.getLogger("transformers").setLevel(logging.ERROR)
+warnings.filterwarnings("ignore", message=".*Unused or unrecognized kwargs.*")
+warnings.filterwarnings("ignore", message=".*already rescaled images.*")
 
 import cv2
 import numpy as np
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 import torchvision.transforms as T
 from PIL import Image
-from skimage import img_as_float32
+from skimage import io, img_as_float32
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 from tqdm import tqdm
 from torchvision.transforms import functional as TF
 
-# --- Optional heavy dependencies ---
 try:
     from thop import profile as thop_profile
 except ImportError:
@@ -70,64 +57,69 @@ except ImportError:
     print("[evaluate] CLIPImageQualityAssessment not available; CLIP-IQA will be NaN.")
 
 try:
+    import metrics_v2
     from metrics_v2 import getUIQM, calculate_niqe, uciqe
 except ImportError:
     print("CRITICAL: 'metrics_v2.py' not found in the project root.")
     raise
 
-# --- Model import ---
 from models.cfeat import CFeat
 
+# ============================================================
+# Runtime Initialization
+# ============================================================
+
+def get_niqe_params_dir():
+    search_roots = [
+        os.getcwd(),
+        os.path.dirname(os.path.abspath(__file__)),
+    ]
+    if 'metrics_v2' in sys.modules and hasattr(metrics_v2, '__file__'):
+        search_roots.append(os.path.dirname(os.path.abspath(metrics_v2.__file__)))
+    
+    expanded_roots = []
+    for r in search_roots:
+        curr = r
+        for _ in range(6):
+            if curr not in expanded_roots:
+                expanded_roots.append(curr)
+            parent = os.path.dirname(curr)
+            if parent == curr: break
+            curr = parent
+            
+    for d in expanded_roots:
+        if os.path.isfile(os.path.join(d, 'niqe_pris_params.npz')):
+            return d
+            
+    for d in expanded_roots:
+        try:
+            for root, dirs, files in os.walk(d):
+                if root.count(os.sep) - d.count(os.sep) > 3:
+                    del dirs[:]
+                if 'niqe_pris_params.npz' in files:
+                    return root
+        except Exception:
+            pass
+    return None
+
+global_npz_dir = get_niqe_params_dir()
 
 # ============================================================
 # Pre/Post Processing
 # ============================================================
 
 def apply_clahe(img_rgb_uint8: np.ndarray) -> np.ndarray:
-    """
-    Apply Contrast-Limited Adaptive Histogram Equalisation (CLAHE) to a
-    uint8 RGB image.
-
-    CLAHE is applied to the L (luminance) channel in L*a*b* colour space
-    to avoid amplifying colour artefacts. Parameters (``clipLimit=2.0``,
-    ``tileGridSize=(8, 8)``) are set to the values used in the paper.
-
-    Args:
-        img_rgb_uint8 : uint8 numpy array of shape (H, W, 3), RGB channel order.
-
-    Returns:
-        CLAHE-enhanced uint8 numpy array of shape (H, W, 3), RGB channel order.
-    """
     img_lab = cv2.cvtColor(img_rgb_uint8, cv2.COLOR_RGB2LAB)
     l, a, b = cv2.split(img_lab)
     clahe   = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     l_eq    = clahe.apply(l)
     return cv2.cvtColor(cv2.merge([l_eq, a, b]), cv2.COLOR_LAB2RGB)
 
-
 def blend_input(img_low: Image.Image, img_orig: Image.Image, alpha: float) -> torch.Tensor:
-    """
-    Blend the low-luminosity and original images according to the mixing
-    coefficient ``alpha`` used at inference time (Eq. 1 in the paper):
-
-        x_in = α · l + (1 − α) · i
-
-    where ``l`` is the darkened/degraded image and ``i`` is the original.
-
-    Args:
-        img_low  : Degraded / low-luminosity PIL Image.
-        img_orig : Original (unprocessed) PIL Image.
-        alpha    : Mixing coefficient in ``[0, 1]``. α=1.0 uses only the
-                   degraded image; α=0.8 is the value reported in the paper.
-
-    Returns:
-        Blended tensor of shape (1, 3, H, W) in ``[-1, 1]``, ready for the model.
-    """
-    t_low  = TF.to_tensor(img_low)  * 2 - 1   # [0,1] → [-1,1]
+    t_low  = TF.to_tensor(img_low)  * 2 - 1
     t_orig = TF.to_tensor(img_orig) * 2 - 1
     blended = alpha * t_low + (1.0 - alpha) * t_orig
     return blended.unsqueeze(0)
-
 
 # ============================================================
 # Inference
@@ -142,24 +134,6 @@ def run_inference(
     alpha:        float,
     use_clahe:    bool,
 ) -> Dict[str, float]:
-    """
-    Run inference on all images in ``input_low`` and save results to ``output_dir``.
-
-    Each image is paired with the identically-named file in ``input_orig``.
-    Pairs that cannot be found or loaded are silently skipped.
-
-    Args:
-        model       : Loaded CFeat model (in eval mode).
-        device      : Torch device.
-        input_low   : Directory containing degraded input images.
-        input_orig  : Directory containing original (unprocessed) images.
-        output_dir  : Directory where enhanced images will be written.
-        alpha       : Blending coefficient (see :func:`blend_input`).
-        use_clahe   : Whether to apply CLAHE as a post-processing step.
-
-    Returns:
-        Dictionary with ``'AvgTime_ms'`` and ``'FPS'`` keys.
-    """
     os.makedirs(output_dir, exist_ok=True)
     exts = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.tiff"]
     img_paths = []
@@ -192,9 +166,8 @@ def run_inference(
                     torch.cuda.synchronize()
                 inference_times.append(time.perf_counter() - t0)
 
-                # Convert output [-1,1] → uint8 RGB
-                out_np = ((out.squeeze(0).clamp(-1, 1) + 1) / 2 * 255
-                          ).permute(1, 2, 0).cpu().byte().numpy()
+                out_tensor = (out.squeeze(0).clamp(-1, 1) + 1) / 2.0
+                out_np = (out_tensor.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
 
                 if use_clahe:
                     out_np = apply_clahe(out_np)
@@ -208,7 +181,6 @@ def run_inference(
     fps   = 1.0 / avg_t if avg_t > 0 else 0.0
     return {"AvgTime_ms": avg_t * 1000, "FPS": fps}
 
-
 # ============================================================
 # Metric Calculation
 # ============================================================
@@ -216,17 +188,14 @@ def run_inference(
 def _stem(path: str) -> str:
     return os.path.splitext(os.path.basename(path))[0]
 
-
 def _read_float01(path: str) -> np.ndarray:
-    """Load an image as float32 in [0,1] with shape (H, W, 3)."""
-    img = img_as_float32(cv2.imread(path))
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    img = io.imread(path)
+    img = img_as_float32(img)
     if img.ndim == 2:
         img = np.stack([img] * 3, axis=-1)
     if img.shape[2] == 4:
         img = img[:, :, :3]
     return img
-
 
 def calculate_all_metrics(
     output_dir:     str,
@@ -234,31 +203,6 @@ def calculate_all_metrics(
     clip_iqa_model: Optional[object],
     device:         torch.device,
 ) -> Dict[str, float]:
-    """
-    Calculate a full suite of IQA metrics for all images in ``output_dir``.
-
-    Reference metrics (require ground-truth images in ``gt_dir``):
-      - **PSNR** : Peak Signal-to-Noise Ratio (dB); higher is better.
-      - **SSIM** : Structural Similarity Index; higher is better.
-
-    No-reference / underwater-specific metrics:
-      - **UIQM**   : Underwater Image Quality Measure (higher is better).
-      - **UICM**   : Colour component of UIQM (higher is better).
-      - **UISM**   : Sharpness component of UIQM (higher is better).
-      - **UIConM** : Contrast component of UIQM (higher is better).
-      - **NIQE**   : Natural Image Quality Evaluator (lower is better).
-      - **UCIQE**  : Underwater Colour Image Quality Evaluation (higher is better).
-      - **CLIP-IQA**: CLIP-based aesthetic quality score (higher is better).
-
-    Args:
-        output_dir     : Directory with enhanced result images.
-        gt_dir         : Directory with ground-truth reference images.
-        clip_iqa_model : Initialised CLIP-IQA model, or ``None`` to skip.
-        device         : Torch device for CLIP-IQA.
-
-    Returns:
-        Dictionary mapping metric names (upper-case) to their mean values.
-    """
     valid_exts = ('.png', '.jpg', '.jpeg', '.bmp', '.tiff')
     res_files  = [f for f in os.listdir(output_dir) if f.lower().endswith(valid_exts)]
     gt_map     = {_stem(f): os.path.join(gt_dir, f)
@@ -277,7 +221,6 @@ def calculate_all_metrics(
         res_path = os.path.join(output_dir, fname)
         key      = _stem(fname)
 
-        # ---- Reference metrics ----
         if key in gt_map:
             try:
                 res_f = _read_float01(res_path)
@@ -290,39 +233,52 @@ def calculate_all_metrics(
             except Exception as exc:
                 print(f"  [metrics] PSNR/SSIM error on {fname}: {exc}")
 
-        # ---- No-reference metrics ----
         try:
             pil_img  = Image.open(res_path).convert("RGB")
             img_np   = np.array(pil_img)
             img_bgr  = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
 
-            uiqm_v, uicm_v, uism_v, uiconm_v = getUIQM(img_np.astype(np.float32))
-            metrics['uiqm'].append(uiqm_v)
-            metrics['uicm'].append(uicm_v)
-            metrics['uism'].append(uism_v)
-            metrics['uiconm'].append(uiconm_v)
-
             try:
-                metrics['niqe'].append(float(calculate_niqe(img_bgr, crop_border=0).item()))
-            except Exception:
+                uiqm_v, uicm_v, uism_v, uiconm_v = getUIQM(img_np.astype(np.float32))
+                metrics['uiqm'].append(uiqm_v)
+                metrics['uicm'].append(uicm_v)
+                metrics['uism'].append(uism_v)
+                metrics['uiconm'].append(uiconm_v)
+            except Exception as exc:
+                print(f"  [metrics] UIQM error on {fname}: {exc}")
+                metrics['uiqm'].append(np.nan)
+
+            orig_cwd = os.getcwd()
+            try:
+                if global_npz_dir:
+                    os.chdir(global_npz_dir)
+                niqe_res = calculate_niqe(img_bgr, crop_border=0)
+                niqe_v = float(niqe_res[0] if isinstance(niqe_res, (tuple, list)) else (niqe_res.item() if hasattr(niqe_res, 'item') else niqe_res))
+                metrics['niqe'].append(niqe_v)
+            except Exception as exc:
+                print(f"  [metrics] NIQE error on {fname}: {exc}")
                 metrics['niqe'].append(np.nan)
+            finally:
+                os.chdir(orig_cwd)
 
             try:
-                metrics['uciqe'].append(float(uciqe(1, res_path).item()))
-            except Exception:
+                uciqe_v = uciqe(1, res_path)
+                metrics['uciqe'].append(float(uciqe_v.item() if hasattr(uciqe_v, 'item') else uciqe_v))
+            except Exception as exc:
+                print(f"  [metrics] UCIQE error on {fname}: {exc}")
                 metrics['uciqe'].append(np.nan)
 
             if clip_iqa_model and clip_transform is not None:
                 try:
                     img_t = clip_transform(pil_img).unsqueeze(0).to(device)
                     metrics['clip_iqa'].append(clip_iqa_model(img_t).item())
-                except Exception:
+                except Exception as exc:
+                    print(f"  [metrics] CLIP-IQA error on {fname}: {exc}")
                     metrics['clip_iqa'].append(np.nan)
 
         except Exception as exc:
-            print(f"  [metrics] No-ref error on {fname}: {exc}")
+            print(f"  [metrics] General No-ref error on {fname}: {exc}")
 
-    # Average valid values per metric
     avg: Dict[str, float] = {}
     for k, vals in metrics.items():
         valid = [v for v in vals if not math.isnan(v)]
@@ -330,49 +286,41 @@ def calculate_all_metrics(
 
     return avg
 
-
 # ============================================================
 # Checkpoint Loading
 # ============================================================
 
-def load_model_from_ckpt(ckpt_path: str, device: torch.device) -> Optional[CFeat]:
-    """
-    Load a CFeat model from a PyTorch Lightning checkpoint.
-
-    The function handles two common checkpoint structures:
-      1. Lightning ``state_dict`` with ``model.aqua_feat_plus.*`` / ``model.cfeat.*`` keys.
-      2. A bare ``state_dict`` (i.e. saved directly from ``model.state_dict()``).
-
-    Args:
-        ckpt_path : Path to the ``.ckpt`` or ``.pt`` file.
-        device    : Target device.
-
-    Returns:
-        A :class:`CFeat` instance with weights loaded, or ``None`` on failure.
-    """
+def load_model_from_ckpt(ckpt_path: str, device: torch.device) -> Optional[nn.Module]:
     model = CFeat(dropout_p=0.0)
     try:
         ckpt = torch.load(ckpt_path, map_location=device)
         state = ckpt.get('state_dict', ckpt)
-
-        # Strip Lightning / wrapper prefixes
-        weights = {}
-        for k, v in state.items():
-            for prefix in ('model.cfeat.', 'model.aqua_feat_plus.',
-                           'ema_model.cfeat.', 'ema_model.aqua_feat_plus.'):
-                if k.startswith(prefix):
-                    weights[k[len(prefix):]] = v
-                    break
-            else:
-                weights[k] = v   # Keep as-is (bare state_dict)
-
-        model.load_state_dict(weights, strict=True)
+        
+        model_state = model.state_dict()
+        new_state = {}
+        
+        ema_state = {k: v for k, v in state.items() if 'ema_model' in k}
+        src_state = ema_state if ema_state else state
+        
+        for mk, mv in model_state.items():
+            mk_suffix = '.' + mk
+            for ck, cv in src_state.items():
+                if ck == mk or ck.endswith(mk_suffix):
+                    if cv.shape == mv.shape:
+                        new_state[mk] = cv
+                        break
+                        
+        if not new_state:
+            print(f"  [load_model] CRITICAL ERROR: Unmapped topology in {ckpt_path}.")
+        else:
+            print(f"  [load_model] Bound {len(new_state)}/{len(model_state)} parameter matrices from {'EMA' if ema_state else 'Online'} model.")
+        
+        model.load_state_dict(new_state, strict=True)
     except Exception as exc:
-        print(f"  [load_model] Failed to load {ckpt_path}: {exc}")
+        print(f"  [load_model] Failed: {exc}")
         return None
-
+        
     return model.to(device).eval()
-
 
 # ============================================================
 # Main Sweep
@@ -399,8 +347,6 @@ def main() -> None:
                         help="Apply CLAHE post-processing (default: True).")
     parser.add_argument("--no_clahe",        dest="clahe", action="store_false",
                         help="Disable CLAHE post-processing.")
-    parser.add_argument("--csv_name",        default="results.csv",
-                        help="Name of the output CSV file.")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -408,7 +354,6 @@ def main() -> None:
 
     os.makedirs(args.output_dir, exist_ok=True)
 
-    # Collect checkpoint paths
     if os.path.isfile(args.checkpoints_dir):
         ckpt_paths = [args.checkpoints_dir]
     else:
@@ -417,7 +362,6 @@ def main() -> None:
         print(f"[evaluate] No .ckpt files found in {args.checkpoints_dir}. Exiting.")
         return
 
-    # Initialise CLIP-IQA once
     clip_iqa = None
     if CLIPImageQualityAssessment:
         try:
@@ -430,7 +374,6 @@ def main() -> None:
 
     all_results: List[Dict] = []
     clahe_options = [True, False] if not args.clahe else [True]
-    # If user explicitly passed --no_clahe
     if not args.clahe:
         clahe_options = [False]
 
@@ -441,7 +384,6 @@ def main() -> None:
         if model is None:
             continue
 
-        # GFLOPs
         gflops = 0.0
         if thop_profile is not None:
             try:
@@ -459,7 +401,6 @@ def main() -> None:
 
                 print(f"\n[evaluate] {run_name}")
 
-                # --- Inference ---
                 perf = run_inference(
                     model=model,
                     device=device,
@@ -470,7 +411,6 @@ def main() -> None:
                     use_clahe=use_clahe,
                 )
 
-                # --- Metrics ---
                 quality = calculate_all_metrics(out_dir, args.input_gt, clip_iqa, device)
                 print(f"  PSNR={quality.get('PSNR', 0):.2f}  "
                       f"SSIM={quality.get('SSIM', 0):.4f}  "
@@ -488,12 +428,11 @@ def main() -> None:
                 row.update(quality)
                 all_results.append(row)
 
-    # --- Write CSV ---
     if not all_results:
         print("[evaluate] No results generated.")
         return
 
-    csv_path = os.path.join(args.output_dir, args.csv_name)
+    csv_path = os.path.join(args.output_dir, "evaluation_results.csv")
     headers  = list(all_results[0].keys())
     with open(csv_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=headers)

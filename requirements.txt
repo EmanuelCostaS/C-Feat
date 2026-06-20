@@ -37,7 +37,7 @@ torchmetrics[image]>=1.0.0
 # CLIP-IQA (optional — for evaluation)
 # ---------------------------------------------------------------------------
 torchmetrics[multimodal]>=1.0.0
-transformers>=4.30.0
+transformers<4.40.0
 
 # ---------------------------------------------------------------------------
 # Image Processing & I/O

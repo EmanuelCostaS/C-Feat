@@ -160,7 +160,7 @@ Run the preprocessing script to create the **low-quality** (degraded) and **guid
 
 ```bash
 python prepare_dataset.py \
-    --input_dir    data/UIEB/Train/trainB \
+    --input_dir    data/UIEB/TRAIN \
     --output_dir   data/UIEB/processed_train \
     --size         256
 ```
@@ -176,7 +176,7 @@ Do the same for validation (using a subset of training data or a separate valida
 
 ```bash
 python prepare_dataset.py \
-    --input_dir    data/UIEB/Train/trainB_val_subset \
+    --input_dir    data/UIEB/VAL \
     --output_dir   data/UIEB/processed_val \
     --size         256
 ```
@@ -195,15 +195,15 @@ Example:
 ```bash
 # Generate low + guide for test set (use guide as "original" for blending)
 python prepare_dataset.py \
-    --input_dir    data/UIEB/Test/testB \
+    --input_dir    data/UIEB/TEST \
     --output_dir   data/UIEB/processed_test \
     --size         256
 
 # Organise for evaluation
 mkdir -p data/UIEB/TEST
 ln -s $(pwd)/data/UIEB/processed_test/low     data/UIEB/TEST/low
-ln -s $(pwd)/data/UIEB/Test/testB             data/UIEB/TEST/original
-ln -s $(pwd)/data/UIEB/Test/testB             data/UIEB/TEST/gt
+ln -s $(pwd)/data/UIEB/TEST             data/UIEB/TEST/original
+ln -s $(pwd)/data/UIEB/TEST             data/UIEB/TEST/gt
 ```
 
 ---
@@ -220,7 +220,7 @@ python train.py \
     --val_gt      data/UIEB/processed_val/guide \
     --batch_size  8 \
     --max_epochs  50 \
-    --lr          e-4 \
+    --lr          1e-4 \
     --run_dir     training_runs \
     --seed        42
 ```
