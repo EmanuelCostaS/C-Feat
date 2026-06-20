@@ -52,9 +52,9 @@ cfeat/
 | Component | Specification |
 |---|---|
 | OS | Linux (Ubuntu 22.04 LTS) |
-| CPU | Intel Core i7-14700 or equivalent (8+ cores recommended) |
-| RAM | 32 GB DDR5 (16 GB minimum) |
-| GPU | NVIDIA GeForce RTX 5080 or equivalent (8+ GB VRAM) |
+| CPU | AMD® Ryzen 9 7900 12-core processor × 24 |
+| RAM | 64 GB DDR5 |
+| GPU | NVIDIA GeForce RTX 4070 ti |
 | CUDA | 11.8 or 12.1 |
 
 **Estimated execution times on the above configuration:**
