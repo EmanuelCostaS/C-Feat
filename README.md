@@ -459,13 +459,13 @@ SOFTWARE.
 If you use C-Feat in your research, please cite:
 
 ```bibtex
-@inproceedings{silva2026cfeat,
-  title     = {C-Feat: A Compact Feature-Centric Network Shattering Training
-               and Inference Latency in Underwater Vision},
-  author    = {Silva, Emanuel C. and Schein, Tatiana T. and Ramos, Jose D. G.
-               and Oliveira, Felipe G. and Drews-Jr, Paulo L. J.},
-  booktitle = {International Conference on Pattern Recognition (ICPR)},
-  year      = {2026}
+@inproceedings{silva2026c,
+  title={C-feat: A compact feature-centric network shattering training and inference latency in underwater vision},
+  author={Silva, Emanuel C and Schein, Tatiana T and Ramos, Jos{\'e} DG and Oliveira, Felipe G and Drews-Jr, Paulo LJ},
+  booktitle={International Conference on Pattern Recognition},
+  pages={170--184},
+  year={2026},
+  organization={Springer}
 }
 ```
 
